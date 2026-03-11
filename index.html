@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' https: 'unsafe-inline' 'unsafe-eval'; img-src 'self' https: data: blob:; connect-src 'self' https://*.firebaseio.com https://*.googleapis.com wss://*.firebaseio.com https://graph.microsoft.com;">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MCR Integrated Portal — Tomas Oppus, Southern Leyte</title>
+
+<script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore-compat.js"></script>
+<script type="text/javascript" src="https://js.live.net/v7.2/OneDrive.js"></script>
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+</head><style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{--primary:#1a365d;--primary-light:#2980b9;--accent:#27ae60;--warning:#e74c3c;
+--gold:#d69e2e;--blue:#0038A8;--red:#CE1126;--navy:#0A1628;
+--bg:#f5f7fa;--card:#fff;--txt:#2c3e50;--muted:#64748B;--bdr:#dce4ec;
+--shadow:0 2px 8px rgba(0,0,0,.08);--sidebar:240px;--radius:8px}
+html{font-size:14px}
+body{font-family:'Segoe UI','Inter',system-ui,sans-serif;background:var(--bg);color:var(--txt);min-height:100vh;display:flex;overflow:hidden}
+
+/* Flag bar */
+.flag-bar{position:fixed;top:0;left:0;right:0;height:4px;z-index:999;display:flex}
+.flag-bar span:nth-child(1){flex:1;background:var(--blue)}
+.flag-bar span:nth-child(2){flex:1;background:var(--red)}
+.flag-bar span:nth-child(3){flex:1;background:var(--gold)}
+
+/* Sidebar */
+.sidebar{width:var(--sidebar);background:linear-gradient(180deg,#1a365d,var(--navy));color:#fff;position:fixed;top:4px;bottom:0;left:0;z-index:100;display:flex;flex-direction:column;overflow-y:auto}
+.sidebar::-webkit-scrollbar{width:3px}
+.sidebar::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:3px}
+.sb-brand{padding:14px 12px;border-bottom:1px solid rgba(255,255,255,.06);display:flex;align-items:center;gap:8px}
+.sb-brand .logo{width:32px;height:32px;background:var(--gold);border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:.85rem;color:var(--navy);flex-shrink:0}
+.sb-brand h2{font-size:.85rem;font-weight:700;line-height:1.15}
+.sb-brand small{font-size:.5rem;opacity:.4;text-transform:uppercase;letter-spacing:1px;display:block}
+.sb-nav{flex:1;padding:6px}
+.sb-sec{font-size:.52rem;text-transform:uppercase;letter-spacing:1.5px;opacity:.35;padding:10px 10px 2px;font-weight:700}
+.nav-i{display:flex;align-items:center;gap:7px;padding:7px 10px;border-radius:6px;color:rgba(255,255,255,.6);cursor:pointer;font-size:.78rem;transition:all .12s;margin-bottom:1px}
+.nav-i:hover{background:rgba(255,255,255,.07);color:#fff}
+.nav-i.active{background:var(--gold);color:var(--navy);font-weight:700;box-shadow:0 2px 8px rgba(252,209,22,.2)}
+.nav-i .ic{width:16px;text-align:center;font-size:.85rem}
+.nav-i .badge{margin-left:auto;background:var(--red);color:#fff;font-size:.52rem;padding:1px 5px;border-radius:8px;font-weight:700}
+.nav-i.active .badge{background:var(--navy);color:var(--gold)}
+.sb-foot{padding:8px;border-top:1px solid rgba(255,255,255,.06);font-size:.52rem;opacity:.3;text-align:center}
+
+/* Main */
+.main{margin-left:var(--sidebar);flex:1;height:100vh;display:flex;flex-direction:column;padding-top:4px}
+.topbar{background:#fff;border-bottom:1px solid var(--bdr);padding:7px 18px;display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
+.pg-title{font-family:'Playfair Display',serif;font-size:1rem;color:var(--navy)}
+.tb-right{display:flex;align-items:center;gap:10px;font-size:.72rem}
+.clock{font-family:monospace;font-weight:700;color:var(--blue);background:#EEF2FF;padding:2px 7px;border-radius:4px;font-size:.7rem}
+.content{flex:1;overflow-y:auto;padding:16px}
+.page{display:none;animation:fadeIn .25s ease}
+.page.active{display:block}
+
+/* Cards & Common */
+.card{background:var(--card);border-radius:12px;padding:20px;box-shadow:var(--shadow);border:1px solid var(--bdr);margin-bottom:16px}
+.card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;padding-bottom:12px;border-bottom:2px solid var(--bg)}
+.card-title{font-size:1.05rem;font-weight:600;color:var(--primary)}
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:16px}
+.stat{background:var(--card);border-radius:10px;padding:14px;border:1px solid var(--bdr);cursor:pointer;transition:all .15s}
+.stat:hover{transform:translateY(-2px);box-shadow:0 4px 12px rgba(0,0,0,.1)}
+.stat .val{font-size:1.8rem;font-weight:800}
+.stat .lbl{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-top:2px}
+
+/* Buttons */
+.btn{padding:8px 16px;border:none;border-radius:var(--radius);cursor:pointer;font-weight:500;font-size:.85rem;transition:all .2s;display:inline-flex;align-items:center;gap:6px}
+.btn-primary{background:linear-gradient(135deg,var(--primary),var(--primary-light));color:#fff}
+.btn-primary:hover{opacity:.9;transform:translateY(-1px)}
+.btn-success{background:var(--accent);color:#fff}
+.btn-success:hover{background:#219a52}
+.btn-warning{background:var(--warning);color:#fff}
+.btn-warning:hover{background:#c0392b}
+.btn-outline{background:transparent;border:2px solid var(--bdr);color:var(--txt)}
+.btn-outline:hover{border-color:var(--primary);color:var(--primary)}
+.btn-gold{background:var(--gold);color:var(--navy);font-weight:700}
+
+/* Form Elements */
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.form-group{margin-bottom:12px}
+.form-group.full-width{grid-column:1/-1}
+.form-label{display:block;font-size:.75rem;font-weight:600;color:#5d6d7e;margin-bottom:4px;text-transform:uppercase;letter-spacing:.3px}
+.form-input,.form-select,.form-textarea{width:100%;padding:9px 12px;border:2px solid var(--bdr);border-radius:var(--radius);font-size:.9rem;transition:all .2s;background:#fff;font-family:inherit}
+.form-input:focus,.form-select:focus,.form-textarea:focus{outline:none;border-color:var(--primary-light);box-shadow:0 0 0 3px rgba(41,128,185,.1)}
+.form-textarea{resize:vertical;min-height:70px}
+
+/* Tabs */
+.tabs{display:flex;gap:4px;margin-bottom:16px;background:var(--bg);padding:4px;border-radius:10px}
+.tab{flex:1;padding:9px 14px;border:none;background:transparent;border-radius:var(--radius);cursor:pointer;font-weight:500;font-size:.82rem;transition:all .2s;color:var(--muted)}
+.tab:hover{color:var(--txt)}
+.tab.active{background:#fff;color:var(--primary);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.tab-content{display:none}
+.tab-content.active{display:block}</style>
+<body>
+<!-- Flag Bar -->
+<div class="flag-bar">
+    <span></span>
+    <span></span>
+    <span></span>
+</div>
+
+<!-- Sidebar -->
+<div class="sidebar">
+    <div class="sb-brand">
+        <div class="logo">MCR</div>
+        <div>
+            <h2>Integrated Portal</h2>
+            <small>Tomas Oppus, Southern Leyte</small>
+        </div>
+    </div>
+    <div class="sb-nav">
+        <div class="sb-sec">Dashboard</div>
+        <div class="nav-i active" data-page="dashboard">
+            <div class="ic">📊</div>
+            <span>Overview</span>
+        </div>
+        <div class="nav-i" data-page="analytics">
+            <div class="ic">📈</div>
+            <span>Analytics</span>
+        </div>
+        <div class="nav-i" data-page="reports">
+            <div class="ic">📄</div>
+            <span>Reports</span>
+            <div class="badge">3</div>
+        </div>
+        <div class="sb-sec">Management</div>
+        <div class="nav-i" data-page="projects">
+            <div class="ic">🏗️</div>
+            <span>Projects</span>
+        </div>
+        <div class="nav-i" data-page="resources">
+            <div class="ic">📚</div>
+            <span>Resources</span>
+        </div>
+        <div class="nav-i" data-page="users">
+            <div class="ic">👥</div>
+            <span>Users</span>
+        </div>
+        <div class="sb-sec">Tools</div>
+        <div class="nav-i" data-page="file-integration">
+            <div class="ic">🔗</div>
+            <span>File Integration</span>
+        </div>
+        <div class="nav-i" data-page="export">
+            <div class="ic">📤</div>
+            <span>Export</span>
+        </div>
+        <div class="nav-i" data-page="settings">
+            <div class="ic">⚙️</div>
+            <span>Settings</span>
+        </div>
+    </div>
+    <div class="sb-foot">
+        © 2024 MCR Portal
+    </div>
+</div>
+
+<!-- Main Content -->
+<div class="main">
+    <div class="topbar">
+        <h1 class="pg-title">Dashboard Overview</h1>
+        <div class="tb-right">
+            <div class="clock" id="clock">12:00:00 PM</div>
+            <button class="btn btn-outline">🔄 Refresh</button>
+        </div>
+    </div>
+    <div class="content">
+        <!-- Dashboard Page -->
+        <div class="page active" id="dashboard">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">System Statistics</h3>
+                    <div class="card-actions">
+                        <button class="btn btn-primary">View Details</button>
+                    </div>
+                </div>
+                <div class="stat-grid">
+                    <div class="stat">
+                        <div class="val">1,247</div>
+                        <div class="lbl">Total Projects</div>
+                    </div>
+                    <div class="stat">
+                        <div class="val">89</div>
+                        <div class="lbl">Active Users</div>
+                    </div>
+                    <div class="stat">
+                        <div class="val">156</div>
+                        <div class="lbl">Reports Generated</div>
+                    </div>
+                    <div class="stat">
+                        <div class="val">94%</div>
+                        <div class="lbl">System Uptime</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">Recent Activity</h3>
+                </div>
+                <div class="activity-list">
+                    <div class="activity-item">
+                        <div class="activity-icon">📄</div>
+                        <div class="activity-content">
+                            <div class="activity-title">New report generated</div>
+                            <div class="activity-meta">2 hours ago</div>
+                        </div>
+                    </div>
+                    <div class="activity-item">
+                        <div class="activity-icon">👤</div>
+                        <div class="activity-content">
+                            <div class="activity-title">User login from Manila</div>
+                            <div class="activity-meta">4 hours ago</div>
+                        </div>
+                    </div>
+                    <div class="activity-item">
+                        <div class="activity-icon">🔗</div>
+                        <div class="activity-content">
+                            <div class="activity-title">File integration completed</div>
+                            <div class="activity-meta">1 day ago</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Analytics Page -->
+        <div class="page" id="analytics">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">Analytics Dashboard</h3>
+                </div>
+                <canvas id="analyticsChart" width="400" height="200"></canvas>
+            </div>
+        </div>
+
+        <!-- Reports Page -->
+        <div class="page" id="reports">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">Generate Reports</h3>
+                </div>
+                <form class="report-form">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label class="form-label">Report Type</label>
+                            <select class="form-select">
+                                <option>Project Summary</option>
+                                <option>User Activity</option>
+                                <option>System Performance</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Date Range</label>
+                            <input type="date" class="form-input">
+                        </div>
+                        <div class="form-group full-width">
+                            <label class="form-label">Description</label>
+                            <textarea class="form-textarea" placeholder="Optional description..."></textarea>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Generate Report</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Projects Page -->
+        <div class="page" id="projects">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">Project Management</h3>
+                    <button class="btn btn-success">+ New Project</button>
+                </div>
+                <div class="project-list">
+                    <div class="project-item">
+                        <div class="project-info">
+                            <h4>Infrastructure Development</h4>
+                            <p>Status: In Progress</p>
+                        </div>
+                        <div class="project-actions">
+                            <button class="btn btn-outline">Edit</button>
+                            <button class="btn btn-warning">Delete</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Resources Page -->
+        <div class="page" id="resources">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">Resource Library</h3>
+                </div>
+                <div class="resource-grid">
+                    <div class="resource-item">
+                        <div class="resource-icon">📚</div>
+                        <div class="resource-title">Documentation</div>
+                    </div>
+                    <div class="resource-item">
+                        <div class="resource-icon">🛠️</div>
+                        <div class="resource-title">Tools</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Users Page -->
+        <div class="page" id="users">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">User Management</h3>
+                    <button class="btn btn-success">+ Add User</button>
+                </div>
+                <div class="user-list">
+                    <div class="user-item">
+                        <div class="user-avatar">JD</div>
+                        <div class="user-info">
+                            <h4>John Doe</h4>
+                            <p>Administrator</p>
+                        </div>
+                        <div class="user-actions">
+                            <button class="btn btn-outline">Edit</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- File Integration Page -->
+        <div class="page" id="file-integration">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">File Integration</h3>
+                </div>
+                <div class="integration-options">
+                    <button class="btn btn-primary" id="onedrive-btn">Connect OneDrive</button>
+                    <button class="btn btn-primary" id="firebase-btn">Connect Firebase</button>
+                    <button class="btn btn-primary" id="local-btn">Upload Local Files</button>
+                </div>
+                <div id="file-list"></div>
+            </div>
+        </div>
+
+        <!-- Export Page -->
+        <div class="page" id="export">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">Export Data</h3>
+                </div>
+                <div class="export-options">
+                    <button class="btn btn-gold" id="export-pdf">Export as PDF</button>
+                    <button class="btn btn-gold" id="export-docx">Export as DOCX</button>
+                    <button class="btn btn-gold" id="export-csv">Export as CSV</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Settings Page -->
+        <div class="page" id="settings">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">System Settings</h3>
+                </div>
+                <form class="settings-form">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label class="form-label">Theme</label>
+                            <select class="form-select">
+                                <option>Light</option>
+                                <option>Dark</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Language</label>
+                            <select class="form-select">
+                                <option>English</option>
+                                <option>Filipino</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Save Settings</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Firebase configuration
+const firebaseConfig = {
+    apiKey: "your-api-key",
+    authDomain: "your-project.firebaseapp.com",
+    projectId: "your-project-id",
+    storageBucket: "your-project.appspot.com",
+    messagingSenderId: "123456789",
+    appId: "your-app-id"
+};
+
+// Initialize Firebase
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+// Navigation
+document.querySelectorAll('.nav-i').forEach(item => {
+    item.addEventListener('click', () => {
+        document.querySelectorAll('.nav-i').forEach(i => i.classList.remove('active'));
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        item.classList.add('active');
+        const pageId = item.getAttribute('data-page');
+        document.getElementById(pageId).classList.add('active');
+        document.querySelector('.pg-title').textContent = item.querySelector('span').textContent;
+    });
+});
+
+// Clock
+function updateClock() {
+    const now = new Date();
+    const time = now.toLocaleTimeString('en-US', { hour12: true });
+    document.getElementById('clock').textContent = time;
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// Analytics Chart
+const ctx = document.getElementById('analyticsChart').getContext('2d');
+new Chart(ctx, {
+    type: 'line',
+    data: {
+        labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+        datasets: [{
+            label: 'Projects',
+            data: [12, 19, 3, 5, 2, 3],
+            borderColor: '#1a365d',
+            tension: 0.1
+        }]
+    }
+});
+
+// File Integration
+document.getElementById('onedrive-btn').addEventListener('click', () => {
+    // OneDrive integration logic
+    alert('OneDrive integration not implemented yet');
+});
+
+document.getElementById('firebase-btn').addEventListener('click', () => {
+    // Firebase integration logic
+    alert('Firebase integration not implemented yet');
+});
+
+document.getElementById('local-btn').addEventListener('click', () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.multiple = true;
+    input.onchange = (e) => {
+        const files = Array.from(e.target.files);
+        const fileList = document.getElementById('file-list');
+        fileList.innerHTML = '';
+        files.forEach(file => {
+            const li = document.createElement('li');
+            li.textContent = file.name;
+            fileList.appendChild(li);
+        });
+    };
+    input.click();
+});
+
+// Export functions
+document.getElementById('export-pdf').addEventListener('click', () => {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    doc.text('MCR Portal Report', 10, 10);
+    doc.save('report.pdf');
+});
+
+document.getElementById('export-docx').addEventListener('click', () => {
+    const doc = new docx.Document({
+        sections: [{
+            properties: {},
+            children: [
+                new docx.Paragraph({
+                    children: [new docx.TextRun('MCR Portal Report')],
+                }),
+            ],
+        }],
+    });
+    docx.Packer.toBlob(doc).then(blob => {
+        saveAs(blob, 'report.docx');
+    });
+});
+
+document.getElementById('export-csv').addEventListener('click', () => {
+    const csv = 'Name,Value\nProject1,100\nProject2,200';
+    const blob = new Blob([csv], { type: 'text/csv' });
+    saveAs(blob, 'report.csv');
+});
+</script>
+</body>
+</html>
